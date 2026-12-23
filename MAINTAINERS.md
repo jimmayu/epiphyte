@@ -50,7 +50,7 @@ Users never need this repo to *use* a recipe. Reviewers do.
 - Every frozen deterministic output needs a vector in `verify/`: inputs, raw KDF hex, and final password or ciphertext. Check the hex and the mapping separately so an alphabet bug is not mistaken for a KDF bug. `verify/sha256-file.sh`, `verify/epiphyte-pw-1.sh`, and `verify/epiphyte-file-1.sh` are present.
 - File ciphertext vectors must fix the salt. A random-salt round trip does not prove interop. `verify/epiphyte-file-1.sh` fixes the salt. OpenSSL `enc -S` omits the `Salted__` header, so the script prepends it.
 - Reproduce at least one vector with a second implementation (for example Python `hashlib` or .NET), not only the recipe against itself.
-- Windows interop is untested until someone runs the PowerShell on Windows. CI on Linux does not clear that claim. The SHA-256 file recipe is the exception: Windows PowerShell 5.1.26100.9444 `Get-FileHash` matched the published vectors (hello LF, empty file, filename with a space). Do not treat that as a pass for other recipes.
+- Windows interop is untested until someone runs the PowerShell on Windows. CI on Linux does not clear that claim. The SHA-256 file recipe is the exception: Windows PowerShell 5.1 `Get-FileHash` matched the published vectors (hello LF, empty file, filename with a space). Do not treat that as a pass for other recipes.
 - Do not add a framework, package, or "helper CLI." A small script under `verify/` is allowed if the recipe page still stands alone.
 
 ## Open on purpose

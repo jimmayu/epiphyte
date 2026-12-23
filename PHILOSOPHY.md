@@ -46,7 +46,7 @@ This is not for average consumers. It is also not for people who can freely `bre
 
 | Recipe kind | Must match across OS? |
 |-------------|------------------------|
-| Deterministic site passwords | **Yes** — same master + keyword + versioned params → same password on Windows and Mac/Linux |
+| Deterministic site passwords | **Yes** — same master + keyword + versioned params → same password on Windows PowerShell and in bash with OpenSSL 3 `openssl kdf` |
 | Random password generation | No (fresh entropy each time) |
 | File encrypt / decrypt | Same `Salted__` layout when both sides implement `epiphyte-file/1` (AES-256-CBC + PBKDF2). Not AEAD. |
 | File SHA-256 | **Yes** — same file bytes → same 64 lowercase hex characters |
