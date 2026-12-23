@@ -87,7 +87,9 @@ printf '%s' "$PASS" | openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha25
 unset PASS
 ```
 
-If OpenSSL prints `bad decrypt`, the passphrase is wrong or the file is not `/1` ciphertext. Do not keep the bad `OUT`.
+If OpenSSL prints `bad magic number`, the file does not start with ASCII `Salted__`. Stop. Those bytes are not an `epiphyte-file/1` ciphertext. A text copy (UTF-8 BOM, UTF-16) or a base64 wrap will do that. Do not retry with `-nosalt`, a different `-md`, or `-a` unless you intentionally base64-encoded the file.
+
+If OpenSSL prints `bad decrypt`, the header was `Salted__` but the passphrase is wrong, the iterations do not match, or the ciphertext was damaged after the header. Do not keep the bad `OUT`.
 
 ### Windows (PowerShell) — encrypt
 
@@ -114,8 +116,11 @@ $derive = [Security.Cryptography.Rfc2898DeriveBytes]::new(
   $passBytes, $salt, $Iter, [Security.Cryptography.HashAlgorithmName]::SHA256)
 $dk = $derive.GetBytes(48)
 $derive.Dispose()
-$key = $dk[0..31]
-$iv = $dk[32..47]
+# [0..31] is an Object[], not 32 raw bytes. Copy instead.
+$key = New-Object byte[] 32
+$iv = New-Object byte[] 16
+[Array]::Copy($dk, 0, $key, 0, 32)
+[Array]::Copy($dk, 32, $iv, 0, 16)
 
 $aes = [Security.Cryptography.Aes]::Create()
 $aes.Mode = [Security.Cryptography.CipherMode]::CBC
@@ -128,14 +133,34 @@ $cipher = $encryptor.TransformFinalBlock($plain, 0, $plain.Length)
 $encryptor.Dispose()
 $aes.Dispose()
 
+# Write the three spans. Do not concatenate with +.
 $header = [Text.Encoding]::ASCII.GetBytes('Salted__')
-[IO.File]::WriteAllBytes((Join-Path (Get-Location) $Out), ($header + $salt + $cipher))
+$outPath = Join-Path (Get-Location) $Out
+$fs = [IO.File]::Create($outPath)
+try {
+  $fs.Write($header, 0, 8)
+  $fs.Write($salt, 0, 8)
+  $fs.Write($cipher, 0, $cipher.Length)
+} finally {
+  $fs.Dispose()
+}
+$fh = [IO.File]::OpenRead($outPath)
+try {
+  $magicCheck = New-Object byte[] 8
+  $n = $fh.Read($magicCheck, 0, 8)
+} finally {
+  $fh.Dispose()
+}
+if ($n -ne 8 -or [Text.Encoding]::ASCII.GetString($magicCheck) -ne 'Salted__') {
+  throw 'Encrypt did not write an OpenSSL Salted__ header.'
+}
 
 [Array]::Clear($passBytes, 0, $passBytes.Length)
 [Array]::Clear($dk, 0, $dk.Length)
 [Array]::Clear($key, 0, $key.Length)
 [Array]::Clear($iv, 0, $iv.Length)
 [Array]::Clear($plain, 0, $plain.Length)
+[Array]::Clear($cipher, 0, $cipher.Length)
 ```
 
 ### Windows (PowerShell) — decrypt
@@ -157,16 +182,23 @@ $Iter = 600000
 $blob = [IO.File]::ReadAllBytes((Resolve-Path $In))
 if ($blob.Length -lt 16) { throw 'File too short for Salted__ layout.' }
 $magic = [Text.Encoding]::ASCII.GetString($blob, 0, 8)
-if ($magic -ne 'Salted__') { throw 'Not an OpenSSL Salted__ file (epiphyte-file/1).' }
-$salt = $blob[8..15]
-$cipher = $blob[16..($blob.Length - 1)]
+if ($magic -ne 'Salted__') { throw 'Not an OpenSSL Salted__ file (epiphyte-file/1). A text copy, BOM, or base64 wrap removes the header. Stop.' }
+if ($blob.Length -lt 32 -or (($blob.Length - 16) % 16) -ne 0) {
+  throw 'Salted__ header found, but the ciphertext length is not a multiple of the AES block. Stop.'
+}
+$salt = New-Object byte[] 8
+$cipher = New-Object byte[] ($blob.Length - 16)
+[Array]::Copy($blob, 8, $salt, 0, 8)
+[Array]::Copy($blob, 16, $cipher, 0, $cipher.Length)
 
 $derive = [Security.Cryptography.Rfc2898DeriveBytes]::new(
   $passBytes, $salt, $Iter, [Security.Cryptography.HashAlgorithmName]::SHA256)
 $dk = $derive.GetBytes(48)
 $derive.Dispose()
-$key = $dk[0..31]
-$iv = $dk[32..47]
+$key = New-Object byte[] 32
+$iv = New-Object byte[] 16
+[Array]::Copy($dk, 0, $key, 0, 32)
+[Array]::Copy($dk, 32, $iv, 0, 16)
 
 $aes = [Security.Cryptography.Aes]::Create()
 $aes.Mode = [Security.Cryptography.CipherMode]::CBC
@@ -189,6 +221,7 @@ try {
 [Array]::Clear($dk, 0, $dk.Length)
 [Array]::Clear($key, 0, $key.Length)
 [Array]::Clear($iv, 0, $iv.Length)
+[Array]::Clear($cipher, 0, $cipher.Length)
 [Array]::Clear($plain, 0, $plain.Length)
 ```
 
@@ -199,9 +232,14 @@ If `HashAlgorithmName` / this `Rfc2898DeriveBytes` constructor is missing, your 
 1. Encrypt a small text file, decrypt it, compare bytes (`cmp` / `fc /b`). They must match.
 2. Decrypt with a wrong passphrase: OpenSSL should report `bad decrypt`; PowerShell should throw. Discard any bad output file.
 3. **Cross-check (interop):** encrypt on Unix, decrypt on Windows (or the reverse) with the same passphrase. Plaintext must match. If it does not, stop and report — do not “fix” iterations or digests ad hoc.
-4. Header of a `/1` file starts with ASCII `Salted__` (8 bytes) then 8 salt bytes.
+4. The first 16 bytes are `Salted__` plus the salt. Linux: `od -An -tx1 -N 16 "$IN"`. Windows PowerShell 5.1 has no `Format-Hex -Count`, so use `Format-Hex -Path $Out | Select-Object -First 1`. The first eight bytes are `53 61 6c 74 65 64 5f 5f`. `ef bb bf` is a UTF-8 BOM. `ff fe` is UTF-16. `55 32 46 73` (`U2Fs`) is base64, not a `/1` binary. That is `bad magic number`, not a wrong passphrase.
+5. **Frozen ciphertext** (salt fixed). Passphrase `test-passphrase-not-real` with no newline. Plaintext is `hello epiphyte file/1` plus one LF, not CRLF. Salt is `01020380ff7f0010`. The whole file, header included, is:
 
-Smoke vector used while developing (not a frozen ciphertext): passphrase `test-passphrase-not-real`, plaintext `hello epiphyte file/1\n`, OpenSSL 3.x round-trip OK on Linux.
+```text
+53616c7465645f5f01020380ff7f0010a4a6fbaa4cfd5fb4f2396fd41b0df7bd6b434a4f44215e8d01e97dad390848ea
+```
+
+`verify/epiphyte-file-1.sh` checks that hex with OpenSSL. It does not run Windows PowerShell. Windows PowerShell 5.1 still needs one manual run of the paste blocks. A Linux pass does not clear that.
 
 ## Notes
 
@@ -213,6 +251,11 @@ These recipes pipe or use SecureString so the passphrase is not a `pass:` CLI ar
 
 **Binary vs Base64**  
 `/1` writes **binary** `.enc` files. Do not add OpenSSL `-a` unless you intentionally invent a different recipe.
+
+Copy the `.enc` with `scp`, a file share, or USB. Do not open it in an editor. Do not use `Get-Content`, `Set-Content`, `Out-File`, or `>`. Those re-encode the bytes. Linux then reports `bad magic number` because the file no longer starts with `Salted__`.
+
+**Salt length**  
+OpenSSL 3.5 `enc -help` says `-saltlen` defaults to 16. `/1` does not pass `-saltlen`. The salt in the file is 8 bytes, immediately after `Salted__`. Do not add `-saltlen` on either side.
 
 **Large files**  
 PowerShell loads the whole file into memory. Huge blobs may need a streaming tool outside this recipe.
