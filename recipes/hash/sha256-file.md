@@ -51,17 +51,22 @@ Set the path, then paste the block for your system. Quote paths that contain spa
 ### Linux / macOS
 
 ```sh
-# Change this to your file.
-FILE=secret.txt
-if command -v sha256sum >/dev/null 2>&1; then
-  sha256sum -- "$FILE" | cut -d ' ' -f 1
-elif command -v shasum >/dev/null 2>&1; then
-  shasum -a 256 -- "$FILE" | cut -d ' ' -f 1
-else
-  printf '%s\n' 'Need sha256sum (Linux) or shasum (macOS). Stop.' >&2
-  exit 1
-fi
+(
+  # Change this to your file.
+  FILE=secret.txt
+  if command -v sha256sum >/dev/null 2>&1; then
+    hash=$(sha256sum -- "$FILE") || exit 1
+  elif command -v shasum >/dev/null 2>&1; then
+    hash=$(shasum -a 256 -- "$FILE") || exit 1
+  else
+    printf '%s\n' 'Need sha256sum (Linux) or shasum (macOS). Stop.' >&2
+    exit 1
+  fi
+  printf '%s\n' "$hash" | cut -d ' ' -f 1
+)
 ```
+
+If the file is missing, this stops before printing a hash. A missing tool prints the stop line. The `exit` stays inside the parentheses, so the terminal stays open.
 
 Linux usually has `sha256sum`. macOS usually has `shasum` and not `sha256sum`. Either command hashes the same bytes. The recipe prints only the hash so the two tools match.
 
@@ -70,8 +75,10 @@ Linux usually has `sha256sum`. macOS usually has `shasum` and not `sha256sum`. E
 ```powershell
 # Change this to your file.
 $File = 'secret.txt'
-(Get-FileHash -Algorithm SHA256 -Path $File).Hash.ToLower()
+(Get-FileHash -Algorithm SHA256 -LiteralPath $File).Hash.ToLower()
 ```
+
+`-LiteralPath` hashes the path you typed. `-Path` treats `[` and `]` as wildcards.
 
 Do not use `certutil` for this recipe. Its extra header lines are a different format.
 
@@ -93,8 +100,11 @@ printf 'hello epiphyte\n' > hello.txt
 Windows (PowerShell):
 
 ```powershell
-[IO.File]::WriteAllBytes('hello.txt', [Text.Encoding]::ASCII.GetBytes("hello epiphyte`n"))
+$hello = Join-Path (Get-Location) 'hello.txt'
+[IO.File]::WriteAllBytes($hello, [Text.Encoding]::ASCII.GetBytes("hello epiphyte`n"))
 ```
+
+`WriteAllBytes` uses the .NET process directory for a relative path. `Join-Path (Get-Location)` writes the file where PowerShell is, which is where `Get-FileHash` reads.
 
 The hash must be:
 
@@ -122,7 +132,7 @@ It does not mean the file is safe to open. It means the bytes match the bytes so
 These tools stream the file. You do not need to load it into an editor.
 
 **Checked tools**  
-Linux `sha256sum`, macOS `shasum -a 256`, PowerShell 7.4.7 `Get-FileHash` (Microsoft’s PowerShell container, not a Windows kernel), and Windows PowerShell 5.1.26100.9444 `Get-FileHash` on Windows all produced the vectors above, including a filename with a space and a file with a zero byte. On 5.1, `.Hash` without `.ToLower()` was `C4AD2C6F007B94E68D0B0422712AB02A820FF4C0A6AEA03808CD864CDF985BC4` for the hello file — the same digest, uppercase. A file saved with Windows `\r\n` is a different hash from the published newline vector — that is the newline rule, not a tool mismatch. On that same 5.1 host, `Set-Content -Encoding Ascii` of `hello epiphyte` (which writes `\r\n`) hashed to `7c983a2badda47dcbc9903e935bd83550199e03f6fd64ea22cd00b9672a6d9de`, not the hello vector.
+Linux `sha256sum`, macOS `shasum -a 256`, PowerShell 7.4.7 `Get-FileHash` (Microsoft’s PowerShell container, not a Windows kernel), and Windows PowerShell 5.1 `Get-FileHash` on Windows all produced the vectors above, including a filename with a space and a file with a zero byte. On 5.1, `.Hash` without `.ToLower()` was `C4AD2C6F007B94E68D0B0422712AB02A820FF4C0A6AEA03808CD864CDF985BC4` for the hello file — the same digest, uppercase. A file saved with Windows `\r\n` is a different hash from the published newline vector — that is the newline rule, not a tool mismatch. On that same 5.1 host, `Set-Content -Encoding Ascii` of `hello epiphyte` (which writes `\r\n`) hashed to `7c983a2badda47dcbc9903e935bd83550199e03f6fd64ea22cd00b9672a6d9de`, not the hello vector.
 
 **Not in this recipe**  
 SHA-512, HMAC, signing, hashing a typed password, Base64.
