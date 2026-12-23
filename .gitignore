@@ -1,0 +1,5 @@
+# Local editor config. Not a recipe.
+opencode.json
+
+# Local check transcript. See AGENTS.md.
+WINDOWS-SHA256-CHECK.txt

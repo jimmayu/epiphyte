@@ -6,7 +6,7 @@ Turn a master passphrase plus a site/service keyword into a 20-character login p
 
 ## When to use
 
-- You want the same site password on grandma's Windows box and a Mac/Linux machine without installing a password manager.
+- You want the same site password on grandma's Windows box and on a Unix machine that already has OpenSSL 3 `openssl kdf`, without installing a password manager.
 - You can remember one strong master and a simple keyword per site.
 
 ## When not to use

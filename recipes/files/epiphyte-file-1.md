@@ -23,7 +23,7 @@
 
 If those are missing, **omit** this platform. Do not install packages as part of the recipe.
 
-LibreSSL on some Macs may reject flags or disagree on PBKDF2. If encrypt/decrypt fails or cross-OS decrypt fails, stop — do not invent a weaker fallback.
+LibreSSL was not run. If `enc -aes-256-cbc -pbkdf2 -iter` is missing, omit this platform. Do not invent a weaker fallback.
 
 ## Threat model
 
