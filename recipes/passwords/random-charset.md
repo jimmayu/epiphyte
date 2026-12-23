@@ -17,7 +17,7 @@ Produce one high-entropy password from the operating system CSPRNG and print it 
 
 | Platform | Need |
 |----------|------|
-| Linux / macOS | POSIX shell, `dd`, `od`, `/dev/random` |
+| Linux / macOS | POSIX shell, `dd`, `od`, `sed`, `mktemp`, `/dev/random` |
 | Windows | PowerShell with .NET (`RandomNumberGenerator`) |
 
 No package installs. If `/dev/random` or PowerShell crypto is missing, stop — do not fall back to a weak RNG.
@@ -52,27 +52,39 @@ Symbols omit `$`, quotes, backticks, backslash, and other shell-hostile characte
 Paste into Terminal. Uses `/dev/random` and rejection sampling.
 
 ```sh
-ALPH='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#%^*_+-=?'
-LEN=20
-LC_ALL=C
-n=${#ALPH}
-# Reject bytes that would bias modulo mapping: threshold = 256 - (256 % n)
-thresh=$((256 - 256 % n))
-out=
-while [ "${#out}" -lt "$LEN" ]; do
-  b=$(dd if=/dev/random bs=1 count=1 2>/dev/null | od -An -tu1)
-  b=$(printf '%s' "$b" | tr -d ' \n')
-  [ -n "$b" ] || continue
-  [ "$b" -ge "$thresh" ] && continue
-  out="${out}$(printf '%s' "$ALPH" | dd bs=1 count=1 skip=$((b % n)) 2>/dev/null)"
-done
-printf '%s\n' "$out"
-unset ALPH LEN n thresh out b
+(
+  ALPH='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#%^*_+-=?'
+  LEN=20
+  n=${#ALPH}
+  # Reject bytes that would bias modulo mapping: threshold = 256 - (256 % n)
+  thresh=$((256 - 256 % n))
+  out=
+  raw=$(mktemp) || exit 1
+  trap 'rm -f "$raw"' EXIT
+  while [ "${#out}" -lt "$LEN" ]; do
+    if ! dd if=/dev/random of="$raw" bs=1 count=1 2>/dev/null; then
+      printf '%s\n' 'Cannot read /dev/random. Stop.' >&2
+      exit 1
+    fi
+    # A zero-length read is a failed device. A file of one zero byte is size 1.
+    if ! [ -s "$raw" ]; then
+      printf '%s\n' 'Cannot read /dev/random. Stop.' >&2
+      exit 1
+    fi
+    # A leading zero is octal in shell arithmetic. Strip padding from od.
+    b=$(od -An -tu1 "$raw" | tr -d ' \n' | sed 's/^0*//')
+    [ -n "$b" ] || b=0
+    [ "$b" -ge "$thresh" ] && continue
+    out="${out}$(printf '%s' "$ALPH" | dd bs=1 count=1 skip=$((b % n)) 2>/dev/null)"
+  done
+  printf '%s\n' "$out"
+)
 ```
 
 Notes for this block:
 
 - On a freshly booted or embedded device, `/dev/random` may block until the kernel has entropy. That is intentional.
+- If `/dev/random` cannot be read, the recipe stops.
 - Do not replace `/dev/random` with `/dev/urandom` in this recipe unless you are changing the frozen method on purpose (that would be a different recipe).
 
 ### Windows (PowerShell)
