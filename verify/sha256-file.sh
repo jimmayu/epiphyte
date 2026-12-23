@@ -4,7 +4,7 @@
 # frozen vectors and a second implementation (Python hashlib, same SHA-256
 # as Windows Get-FileHash / .NET SHA256).
 #
-# Windows PowerShell is not executed here. Windows PowerShell 5.1.26100.9444
+# Windows PowerShell is not executed here. Windows PowerShell 5.1
 # Get-FileHash was checked by hand against $hello, $empty, and $abc, and
 # .Hash without .ToLower() was the uppercase form of $hello. The recipe's
 # .ToLower() exists so that uppercase hex matches these lowercase vectors.
@@ -41,9 +41,15 @@ grep -q "$empty" "$recipe" || {
 }
 
 # The paste blocks must be the commands this script runs.
-grep -q "sha256sum -- \"\$FILE\" | cut -d ' ' -f 1" "$recipe"
-grep -q "shasum -a 256 -- \"\$FILE\" | cut -d ' ' -f 1" "$recipe"
-grep -q '(Get-FileHash -Algorithm SHA256 -Path $File).Hash.ToLower()' "$recipe"
+grep -F -q 'hash=$(sha256sum -- "$FILE") || exit 1' "$recipe"
+grep -F -q 'hash=$(shasum -a 256 -- "$FILE") || exit 1' "$recipe"
+grep -F -q 'printf '"'"'%s\n'"'"' "$hash" | cut -d '"'"' '"'"' -f 1' "$recipe"
+grep -F -q '(Get-FileHash -Algorithm SHA256 -LiteralPath $File).Hash.ToLower()' "$recipe"
+grep -F -q 'Join-Path (Get-Location)' "$recipe"
+if grep -F -q 'sha256sum -- "$FILE" | cut' "$recipe"; then
+  printf 'sha256sum status is hidden behind cut\n' >&2
+  exit 1
+fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -61,11 +67,13 @@ pyhex() {
 # macOS (shasum) are checked even when both tools exist.
 hash_sha256sum() {
   FILE=$1
-  sha256sum -- "$FILE" | cut -d ' ' -f 1
+  hash=$(sha256sum -- "$FILE") || return 1
+  printf '%s\n' "$hash" | cut -d ' ' -f 1
 }
 hash_shasum() {
   FILE=$1
-  shasum -a 256 -- "$FILE" | cut -d ' ' -f 1
+  hash=$(shasum -a 256 -- "$FILE") || return 1
+  printf '%s\n' "$hash" | cut -d ' ' -f 1
 }
 
 check() {
@@ -114,7 +122,36 @@ fi
 # Optional: real Get-FileHash if the image is already local. Do not pull.
 if command -v docker >/dev/null 2>&1 && docker image inspect mcr.microsoft.com/powershell:lts-ubuntu-22.04 >/dev/null 2>&1; then
   docker run --rm -v "$tmp:/data:ro" mcr.microsoft.com/powershell:lts-ubuntu-22.04 \
-    pwsh -NoProfile -Command "\$ErrorActionPreference='Stop'; \$got=(Get-FileHash -Algorithm SHA256 -Path '/data/hello.txt').Hash.ToLower(); if (\$got -ne '$hello') { Write-Error \"pwsh mismatch \$got\"; exit 1 }; Write-Output \"pwsh Get-FileHash matches hello vector\""
+    pwsh -NoProfile -Command "\$ErrorActionPreference='Stop'; \$got=(Get-FileHash -Algorithm SHA256 -LiteralPath '/data/hello.txt').Hash.ToLower(); if (\$got -ne '$hello') { Write-Error \"pwsh mismatch \$got\"; exit 1 }; Write-Output \"pwsh Get-FileHash matches hello vector\""
 fi
+
+missing() {
+  tool=$1
+  if out=$(
+    FILE=$tmp/no-such-sha
+    hash=$("$tool" -- "$FILE" 2>/dev/null) || exit 1
+    printf '%s\n' "$hash" | cut -d ' ' -f 1
+  ); then
+    printf 'missing file looked successful via %s: %s\n' "$tool" "$out" >&2
+    exit 1
+  fi
+  [ -z "$out" ] || {
+    printf 'missing file printed a hash via %s: %s\n' "$tool" "$out" >&2
+    exit 1
+  }
+}
+missing sha256sum
+if out=$(
+  FILE=$tmp/no-such-sha
+  hash=$(shasum -a 256 -- "$FILE" 2>/dev/null) || exit 1
+  printf '%s\n' "$hash" | cut -d ' ' -f 1
+); then
+  printf 'missing file looked successful via shasum: %s\n' "$out" >&2
+  exit 1
+fi
+[ -z "$out" ] || {
+  printf 'missing file printed a hash via shasum: %s\n' "$out" >&2
+  exit 1
+}
 
 printf 'sha256-file: ok\n'
