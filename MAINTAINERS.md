@@ -25,7 +25,7 @@ These are settled by PHILOSOPHY.md. Do not re-litigate them in a recipe PR:
 - Name the construction, parameters, and encoding in a frozen table. No "or similar."
 - Say what the attacker is, and what the recipe does not stop. Padding success is not authentication. Blocking `/dev/random` is not extra entropy after the kernel CSPRNG is seeded.
 - Master or passphrase strength dominates iteration count. State that next to any KDF number. Do not call a PBKDF2 iteration count GPU-proof.
-- Shell must not expand `$`, backticks, backslashes, or `!` inside secrets. Double-quoted `"pass:${SECRET}"` is a known failure. Before freezing a recipe, run it with a secret that contains `$`.
+- Shell must not expand `$`, backticks, backslashes, or `!` inside secrets. Double quotes do not rescan a value already in the variable (`"pass:${SECRET}"` on bash 5.3 matches Python for `$`, backticks, backslash, and `!`). `read` keeps a typed `!` off the history line. Still run a `$` secret before freezing a recipe. A secret on a command-line flag shows up in process listings; the recipe has to say so.
 - Check tool exit status (`pipefail` or equivalent). Do not print a short or empty password when derivation fails or the byte string is exhausted. PowerShell already throws; shell must too.
 - Distinguish bugfix from break. A quoting or error-handling fix that preserves output for all previously valid inputs may stay on the same id. Any change to KDF, iteration count, encoding, alphabet, or mapping is a new id. Old files stay.
 - Do not add hashing or encode/decode recipes by copying a shell pattern that has an open erratum. Fix or explicitly waive the pattern first.
@@ -34,8 +34,8 @@ These are settled by PHILOSOPHY.md. Do not re-litigate them in a recipe PR:
 
 A recipe may say "Linux / macOS" only for tools named in the recipe, not for the OS family.
 
-- `openssl kdf` was run here on OpenSSL 3.0.13 only. Do not claim OpenSSL 1.1.1 or LibreSSL compatibility unless you have executed the recipe there. macOS system `openssl` is often LibreSSL. Untested means omitted, not "may differ."
-- The shipped `epiphyte-pw/1` page still says LibreSSL "may differ." That wording is an open prose fix, not the rule above.
+- `openssl kdf` for the published password vector was checked on OpenSSL 3 against Python `hashlib`. An earlier run was OpenSSL 3.0.13. Do not claim OpenSSL 1.1.1 or LibreSSL compatibility unless you have executed the recipe there. macOS system `openssl` is often LibreSSL. Untested means omitted, not "may differ."
+- The password page omits LibreSSL. It does not say the output "may differ." `verify/epiphyte-pw-1.sh` checks that published password with OpenSSL 3 and Python. Windows PowerShell 5.1 has not run the password recipe.
 - Windows means the .NET APIs named in the recipe (for `/1` password and file recipes: `Rfc2898DeriveBytes` with `HashAlgorithmName.SHA256`). No SHA1 fallback.
 - Same *documented* parameters must match across platforms when the recipe promises that. Same binary is not required.
 
@@ -47,7 +47,7 @@ Before every commit and PR body, search the diff for personal and environment de
 
 Users never need this repo to *use* a recipe. Reviewers do.
 
-- Every frozen deterministic output needs a vector in `verify/` (not added yet): inputs, raw KDF hex, and final password or ciphertext. Check the hex and the mapping separately so an alphabet bug is not mistaken for a KDF bug.
+- Every frozen deterministic output needs a vector in `verify/`: inputs, raw KDF hex, and final password or ciphertext. Check the hex and the mapping separately so an alphabet bug is not mistaken for a KDF bug. `verify/sha256-file.sh` and `verify/epiphyte-pw-1.sh` are present. The file ciphertext vector is not.
 - File ciphertext vectors must fix the salt. A random-salt round trip does not prove interop.
 - Reproduce at least one vector with a second implementation (for example Python `hashlib` or .NET), not only the recipe against itself.
 - Windows interop is untested until someone runs the PowerShell on Windows. CI on Linux does not clear that claim. The SHA-256 file recipe is the exception: Windows PowerShell 5.1.26100.9444 `Get-FileHash` matched the published vectors (hello LF, empty file, filename with a space). Do not treat that as a pass for other recipes.
@@ -59,11 +59,10 @@ Closed, do not reopen: memory-hard as the cross-platform default. Stock Windows 
 
 Do not write these into PHILOSOPHY.md until we choose:
 
-- `epiphyte-pw/1` double-quote expansion of master and keyword (`$`, backticks, `\`). Confirmed. Needs an erratum and a decision: byte-preserving bugfix vs `epiphyte-pw/2`.
 - Unix hosts without OpenSSL 3 `kdf` have no password recipe. A fallback is a design problem, not a wording tweak.
 - Whether `/dev/random` stays mandatory for random generation, or the philosophy is corrected to "seeded kernel CSPRNG; blocking is availability."
 - `epiphyte-file/1` is not AEAD. Whether to warn harder in the recipe, ship a later AEAD id, or both.
-- Password and file-encrypt vectors are not in-tree yet. The published password string `*d0^ys#+BZ#Fu50rd-EM` has been re-derived out of band; it is not checked by this repo. `verify/sha256-file.sh` checks the SHA-256 file recipe only.
+- `verify/epiphyte-pw-1.sh` checks the published password `*d0^ys#+BZ#Fu50rd-EM` with OpenSSL and Python. Windows PowerShell 5.1 has not run that recipe. The file-encrypt vector is not in-tree yet. `verify/sha256-file.sh` checks the SHA-256 file recipe only.
 
 ## PR shape
 
