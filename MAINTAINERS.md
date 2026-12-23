@@ -47,8 +47,8 @@ Before every commit and PR body, search the diff for personal and environment de
 
 Users never need this repo to *use* a recipe. Reviewers do.
 
-- Every frozen deterministic output needs a vector in `verify/` (not added yet): inputs, raw KDF hex, and final password or ciphertext. Check the hex and the mapping separately so an alphabet bug is not mistaken for a KDF bug.
-- File ciphertext vectors must fix the salt. A random-salt round trip does not prove interop.
+- Every frozen deterministic output needs a vector in `verify/`: inputs, raw KDF hex, and final password or ciphertext. Check the hex and the mapping separately so an alphabet bug is not mistaken for a KDF bug. `verify/sha256-file.sh` and `verify/epiphyte-file-1.sh` are present. The password vector is not.
+- File ciphertext vectors must fix the salt. A random-salt round trip does not prove interop. `verify/epiphyte-file-1.sh` fixes the salt. OpenSSL `enc -S` omits the `Salted__` header, so the script prepends it.
 - Reproduce at least one vector with a second implementation (for example Python `hashlib` or .NET), not only the recipe against itself.
 - Windows interop is untested until someone runs the PowerShell on Windows. CI on Linux does not clear that claim. The SHA-256 file recipe is the exception: Windows PowerShell 5.1.26100.9444 `Get-FileHash` matched the published vectors (hello LF, empty file, filename with a space). Do not treat that as a pass for other recipes.
 - Do not add a framework, package, or "helper CLI." A small script under `verify/` is allowed if the recipe page still stands alone.
@@ -63,7 +63,7 @@ Do not write these into PHILOSOPHY.md until we choose:
 - Unix hosts without OpenSSL 3 `kdf` have no password recipe. A fallback is a design problem, not a wording tweak.
 - Whether `/dev/random` stays mandatory for random generation, or the philosophy is corrected to "seeded kernel CSPRNG; blocking is availability."
 - `epiphyte-file/1` is not AEAD. Whether to warn harder in the recipe, ship a later AEAD id, or both.
-- Password and file-encrypt vectors are not in-tree yet. The published password string `*d0^ys#+BZ#Fu50rd-EM` has been re-derived out of band; it is not checked by this repo. `verify/sha256-file.sh` checks the SHA-256 file recipe only.
+- The password vector is not in-tree yet. The published password string `*d0^ys#+BZ#Fu50rd-EM` has been re-derived out of band; it is not checked by this repo. `verify/epiphyte-file-1.sh` checks the file ciphertext with OpenSSL only. Windows PowerShell 5.1 has not run the file recipe.
 
 ## PR shape
 
