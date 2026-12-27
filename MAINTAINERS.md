@@ -19,6 +19,7 @@ These are settled by PHILOSOPHY.md. Do not re-litigate them in a recipe PR:
 - The promise is stock tools on the vast majority of Windows, Linux, and macOS machines, with compatible output. Memory-hard KDFs are advanced badges, not a replacement for PBKDF2 defaults. Do not relitigate that in a recipe PR.
 - Do not bump frozen PBKDF2 iterations to feel stronger. `/1` is already at the 600000 HMAC-SHA256 published minimum. A higher count is a new id, a small GPU constant, and a user rotation. Prefer not to spend a version on it.
 - PQC is for asymmetric recipes whose stock tools already have ML-KEM or ML-DSA on every platform that recipe claims. Symmetric recipes stay AES-256 / SHA-256. No install step.
+- Use the OS cryptographic RNG: `/dev/random` on Unix, `.NET RandomNumberGenerator` on Windows. Never a plain PRNG. On Linux 5.6+ and macOS, `/dev/random` and `/dev/urandom` share the kernel CSPRNG. `/dev/random` is used so the pool is seeded first. It may block on older Linux kernels.
 
 ## Crypto bar for a new recipe
 
@@ -60,7 +61,6 @@ Closed, do not reopen: memory-hard as the cross-platform default. Stock Windows 
 Do not write these into PHILOSOPHY.md until we choose:
 
 - Unix hosts without OpenSSL 3 `kdf` have no password recipe. A fallback is a design problem, not a wording tweak.
-- Whether `/dev/random` stays mandatory for random generation, or the philosophy is corrected to "seeded kernel CSPRNG; blocking is availability."
 - `epiphyte-file/1` is not AEAD. Whether to warn harder in the recipe, ship a later AEAD id, or both.
 - `verify/epiphyte-pw-1.sh` checks the published password `*d0^ys#+BZ#Fu50rd-EM` with OpenSSL and Python. Windows PowerShell 5.1 has not run that recipe. `verify/epiphyte-file-1.sh` checks the file ciphertext with OpenSSL only. Windows PowerShell 5.1 has not run the file recipe.
 
