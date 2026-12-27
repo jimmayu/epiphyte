@@ -1,0 +1,76 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run verify scripts and lints
+        run: |
+          set -eu
+          openssl version
+          for script in verify/*.sh; do
+            printf '=== %s ===\n' "$script"
+            sh "$script"
+          done
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Print openssl version
+        run: |
+          set -eu
+          printf 'openssl version: '
+          openssl version
+      - name: SHA-256 via shasum
+        run: |
+          set -eu
+          hello=$(printf 'hello epiphyte\n' | shasum -a 256 | cut -d ' ' -f 1)
+          empty=$(: | shasum -a 256 | cut -d ' ' -f 1)
+          printf 'shasum hello %s\n' "$hello"
+          printf 'shasum empty %s\n' "$empty"
+          test "$hello" = c4ad2c6f007b94e68d0b0422712ab02a820ff4c0a6aea03808cd864cdf985bc4
+          test "$empty" = e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+      - name: random-charset, privacy scan, recipe structure
+        run: |
+          set -eu
+          sh verify/random-charset.sh
+          sh verify/privacy-scan.sh
+          sh verify/recipe-structure.sh
+      - name: OpenSSL 3 checks when present
+        run: |
+          set -eu
+          version=$(openssl version)
+          printf '%s\n' "$version"
+          case $version in
+            OpenSSL\ 3.*)
+              printf 'OpenSSL 3 is present; running password and file verify scripts.\n'
+              sh verify/epiphyte-pw-1.sh
+              sh verify/epiphyte-file-1.sh
+              ;;
+            *)
+              printf 'OpenSSL 3 is not the stock openssl on this runner.\n'
+              printf 'Skipping openssl kdf and file-vector scripts. This job does not claim OpenSSL 3 or LibreSSL coverage for those recipes.\n'
+              ;;
+          esac
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File verify/windows.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: PowerShell 7
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File verify/windows.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
