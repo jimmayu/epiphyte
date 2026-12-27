@@ -95,16 +95,18 @@ Thin `ssh-keygen`-style keypair generation may appear later as a narrow exceptio
 
 ## Recipe shape
 
-One markdown file per recipe, roughly:
+One markdown file per recipe:
 
 - Title and one-sentence purpose
-- When to use / when not to use
+- When to use
+- When not to use
 - Prerequisites
-- Threat model (short)
-- Linux / macOS commands
-- Windows PowerShell commands
+- Threat model
+- Defaults (frozen parameters)
+- Recipe (Linux / macOS and Windows commands)
 - Verify
 - Notes
+- See also
 
 Layout: `recipes/<category>/<id>.md`, plus a short root README index.
 

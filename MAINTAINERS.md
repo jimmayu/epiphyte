@@ -70,3 +70,37 @@ Do not write these into PHILOSOPHY.md until we choose:
 - Prose fixes that do not change commands are fine. If a command changes, say whether any previous input yields different output.
 - Update the README index and the shipped list in PHILOSOPHY.md in the same PR as a new recipe.
 - No changelog until we have a second prose-only revision worth listing. This file is not that changelog.
+
+## Recipe skeleton
+
+New recipes use this heading order. `verify/recipe-structure.sh` checks it.
+
+```markdown
+# Title
+
+One-sentence purpose.
+
+## When to use
+
+## When not to use
+
+## Prerequisites
+
+## Threat model
+
+## Defaults (frozen)
+
+## Recipe
+
+### Linux / macOS
+
+### Windows (PowerShell)
+
+## Verify
+
+## Notes
+
+## See also
+```
+
+The Recipe section needs a Linux / macOS heading and a Windows heading. Defaults may add a suffix, for example `## Defaults (frozen in /1)`.
