@@ -1,7 +1,9 @@
 #!/bin/sh
 # Reviewer check for recipes/passwords/epiphyte-pw-1.md.
 # Users do not need this file.
-# Windows PowerShell is not executed here.
+# Windows PowerShell is not executed here. A pass does not replace the
+# Windows CI job, which runs verify/windows.ps1 under Windows PowerShell
+# 5.1 and PowerShell 7.
 set -eu
 
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)

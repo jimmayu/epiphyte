@@ -155,7 +155,7 @@ If `HashAlgorithmName` / this constructor is missing, your .NET is too old for `
 *d0^ys#+BZ#Fu50rd-EM
 ```
 
-2. Run the same inputs on the other platform. The string must match exactly. `verify/epiphyte-pw-1.sh` checks the Unix commands and Python. It does not run Windows PowerShell. Windows PowerShell 5.1 still needs one manual paste.
+2. Run the same inputs on the other platform. The string must match exactly. `verify/epiphyte-pw-1.sh` checks the Unix commands and Python. `verify/windows.ps1` checks the Windows paste under Windows PowerShell 5.1 and PowerShell 7. A Linux pass does not replace the Windows CI job.
 3. Change one character of the keyword. The password must change.
 4. Do not paste the master into a website to "test" it.
 
