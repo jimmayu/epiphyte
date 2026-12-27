@@ -36,7 +36,7 @@ These are settled by PHILOSOPHY.md. Do not re-litigate them in a recipe PR:
 A recipe may say "Linux / macOS" only for tools named in the recipe, not for the OS family.
 
 - `openssl kdf` for the published password vector was checked on OpenSSL 3 against Python `hashlib`. An earlier run was OpenSSL 3.0.13. Do not claim OpenSSL 1.1.1 or LibreSSL compatibility unless you have executed the recipe there. macOS system `openssl` is often LibreSSL. Untested means omitted, not "may differ."
-- The password page omits LibreSSL. It does not say the output "may differ." `verify/epiphyte-pw-1.sh` checks that published password with OpenSSL 3 and Python. Windows PowerShell 5.1 has not run the password recipe.
+- The password page omits LibreSSL. It does not say the output "may differ." `verify/epiphyte-pw-1.sh` checks that published password with OpenSSL 3 and Python. `verify/windows.ps1` checks the Windows paste under Windows PowerShell 5.1 and PowerShell 7 in the Windows CI job. A Linux pass does not replace that job.
 - Windows means the .NET APIs named in the recipe (for `/1` password and file recipes: `Rfc2898DeriveBytes` with `HashAlgorithmName.SHA256`). No SHA1 fallback.
 - Same *documented* parameters must match across platforms when the recipe promises that. Same binary is not required.
 
@@ -48,10 +48,10 @@ Before every commit and PR body, search the diff for personal and environment de
 
 Users never need this repo to *use* a recipe. Reviewers do.
 
-- Every frozen deterministic output needs a vector in `verify/`: inputs, raw KDF hex, and final password or ciphertext. Check the hex and the mapping separately so an alphabet bug is not mistaken for a KDF bug. `verify/sha256-file.sh`, `verify/epiphyte-pw-1.sh`, and `verify/epiphyte-file-1.sh` are present.
+- Every frozen deterministic output needs a vector in `verify/`: inputs, raw KDF hex, and final password or ciphertext. Check the hex and the mapping separately so an alphabet bug is not mistaken for a KDF bug. `verify/sha256-file.sh`, `verify/epiphyte-pw-1.sh`, `verify/epiphyte-file-1.sh`, and `verify/windows.ps1` are present.
 - File ciphertext vectors must fix the salt. A random-salt round trip does not prove interop. `verify/epiphyte-file-1.sh` fixes the salt. OpenSSL `enc -S` omits the `Salted__` header, so the script prepends it.
 - Reproduce at least one vector with a second implementation (for example Python `hashlib` or .NET), not only the recipe against itself.
-- Windows interop is untested until someone runs the PowerShell on Windows. CI on Linux does not clear that claim. The SHA-256 file recipe is the exception: Windows PowerShell 5.1 `Get-FileHash` matched the published vectors (hello LF, empty file, filename with a space). Do not treat that as a pass for other recipes.
+- Windows interop is checked by the Windows CI job: `verify/windows.ps1` under Windows PowerShell 5.1 and PowerShell 7. CI on Linux does not clear that claim. Any future Windows change must still pass the Windows CI job.
 - Do not add a framework, package, or "helper CLI." A small script under `verify/` is allowed if the recipe page still stands alone.
 
 ## Open on purpose
@@ -62,7 +62,6 @@ Do not write these into PHILOSOPHY.md until we choose:
 
 - Unix hosts without OpenSSL 3 `kdf` have no password recipe. A fallback is a design problem, not a wording tweak.
 - `epiphyte-file/1` is not AEAD. Whether to warn harder in the recipe, ship a later AEAD id, or both.
-- `verify/epiphyte-pw-1.sh` checks the published password `*d0^ys#+BZ#Fu50rd-EM` with OpenSSL and Python. Windows PowerShell 5.1 has not run that recipe. `verify/epiphyte-file-1.sh` checks the file ciphertext with OpenSSL only. Windows PowerShell 5.1 has not run the file recipe.
 
 ## PR shape
 

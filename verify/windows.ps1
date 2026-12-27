@@ -10,8 +10,13 @@ Set-Location $root
 
 $edition = $PSVersionTable.PSEdition
 if (-not $edition) { $edition = 'Desktop' }
-Write-Output ("PowerShell {0} ({1})" -f $PSVersionTable.PSVersion.ToString(), $edition)
-Write-Output ("PSVersionTable.PSVersion = {0}" -f $PSVersionTable.PSVersion.ToString())
+$psMajor = [int]$PSVersionTable.PSVersion.Major
+$psMinor = [int]$PSVersionTable.PSVersion.Minor
+if ($edition -eq 'Desktop') {
+  Write-Output ("Windows PowerShell {0}.{1}" -f $psMajor, $psMinor)
+} else {
+  Write-Output ("PowerShell {0}" -f $psMajor)
+}
 
 function Fail([string]$Message) {
   throw $Message

@@ -4,10 +4,12 @@
 # frozen vectors and a second implementation (Python hashlib, same SHA-256
 # as Windows Get-FileHash / .NET SHA256).
 #
-# Windows PowerShell is not executed here. Windows PowerShell 5.1
-# Get-FileHash was checked by hand against $hello, $empty, and $abc, and
-# .Hash without .ToLower() was the uppercase form of $hello. The recipe's
-# .ToLower() exists so that uppercase hex matches these lowercase vectors.
+# Windows PowerShell is not executed here. A pass does not replace the
+# Windows CI job, which runs verify/windows.ps1 under Windows PowerShell
+# 5.1 and PowerShell 7. Windows PowerShell 5.1 Get-FileHash was also
+# checked by hand against $hello, $empty, and $abc, and .Hash without
+# .ToLower() was the uppercase form of $hello. The recipe's .ToLower()
+# exists so that uppercase hex matches these lowercase vectors.
 set -eu
 
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)

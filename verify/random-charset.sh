@@ -3,7 +3,9 @@
 # Users do not need this file. It runs the Unix paste and checks length,
 # alphabet, two distinct outputs, a failed /dev/random read, and a zero byte.
 #
-# Windows PowerShell is not executed here.
+# Windows PowerShell is not executed here. A pass does not replace the
+# Windows CI job, which runs verify/windows.ps1 under Windows PowerShell
+# 5.1 and PowerShell 7.
 set -eu
 
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)

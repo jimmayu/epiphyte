@@ -239,7 +239,7 @@ If `HashAlgorithmName` / this `Rfc2898DeriveBytes` constructor is missing, your 
 53616c7465645f5f01020380ff7f0010a4a6fbaa4cfd5fb4f2396fd41b0df7bd6b434a4f44215e8d01e97dad390848ea
 ```
 
-`verify/epiphyte-file-1.sh` checks that hex with OpenSSL. It does not run Windows PowerShell. Windows PowerShell 5.1 still needs one manual run of the paste blocks. A Linux pass does not clear that.
+`verify/epiphyte-file-1.sh` checks that hex with OpenSSL. `verify/windows.ps1` checks the Windows paste blocks under Windows PowerShell 5.1 and PowerShell 7. A Linux pass does not replace the Windows CI job.
 
 ## Notes
 
