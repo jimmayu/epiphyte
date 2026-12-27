@@ -25,7 +25,7 @@ This is not for average consumers. It is also not for people who can freely `bre
 1. **Simplicity and portability.** Complexity makes verification and trust harder.
 2. **Copy-paste from the markdown.** Recipes must be self-contained on the page.
 3. **Stock OS tools only.** A recipe must not tell you to install packages. If a tool is missing, say so and stop.
-4. **Prefer strong RNG.** Use `/dev/random` (or the platform CSPRNG equivalent) over `/dev/urandom` when generating secrets. Document when `/dev/random` may block.
+4. **Use the OS cryptographic RNG.** Always use `/dev/random` on Unix and `.NET RandomNumberGenerator` on Windows. Never a plain PRNG such as shell `$RANDOM`, `awk rand()`, or PowerShell `Get-Random`. On modern Linux (kernel 5.6+) and macOS, `/dev/random` and `/dev/urandom` pull from the same kernel CSPRNG. Epiphyte uses `/dev/random` so the pool is seeded first. Document that `/dev/random` may block on older Linux kernels.
 5. **No network in recipes.** Do not pipe secrets into `curl` or websites. Browser VMs (for example WebVM) are fine for throwaway learning, not for real master passphrases.
 6. **Don’t leak secrets into `ps` or shell history.** Prefer stdin / secret reads; document when a flag will show in process lists.
 7. **Correctness over cleverness.** Boring, standard constructions beat cute one-liners.
